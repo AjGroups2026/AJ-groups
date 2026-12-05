@@ -102,11 +102,11 @@ fit(); addEventListener('resize', fit);
 /* ---------- adaptive colour: a palette per section, blended as you scroll; a grade for the visitor's time of day; hue turns near the pointer ---------- */
 const PAL = [
   [[.03, .30, .30], [.24, .93, .80], [1., .46, .16], [.04, .12, .22]],      /* hero: teal and amber */
-  [[.02, .10, .24], [.30, .80, 1.], [.85, .88, 1.], [.02, .05, .14]],      /* the idea: night blue and cool light */
+  [[.02, .10, .24], [.30, .80, 1.], [.85, .88, 1.], [.02, .05, .14]],      /* selected work: night blue and cool light */
   [[.05, .12, .38], [.28, .62, 1.], [.62, .30, 1.], [.03, .05, .20]],      /* services: blue and violet */
   [[.30, .05, .25], [1., .35, .62], [1., .55, .28], [.12, .03, .14]],      /* process: magenta and coral */
   [[.05, .25, .12], [.55, .95, .35], [1., .78, .25], [.03, .12, .08]]];    /* contact: green and gold */
-const secEls = ['hero', 'idea', 'services', 'process', 'contact'].map(id => $(id)), mixv = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const secEls = ['hero', 'work', 'services', 'process', 'contact'].map(id => $(id)), mixv = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const TOD = [[0, [.84, .92, 1.14]], [5, [.88, .95, 1.1]], [9, [.95, 1.0, 1.06]], [12, [1, 1, 1]], [16, [1.02, 1, .97]], [18.5, [1.12, .97, .82]], [21, [.92, .92, 1.08]], [24, [.84, .92, 1.14]]];
 const hourNow = () => { const o = parseFloat(q.get('hour')); if (!isNaN(o)) return o; const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
 const grade = hr => { for (let i = 0; i < TOD.length - 1; i++) if (hr >= TOD[i][0] && hr <= TOD[i + 1][0]) return mixv(TOD[i][1], TOD[i + 1][1], (hr - TOD[i][0]) / (TOD[i + 1][0] - TOD[i][0])); return [1, 1, 1]; };
@@ -127,20 +127,32 @@ const menu = $('menu'), mb = $('menubtn'); const setMenu = on => { menu.classLis
 mb.addEventListener('click', () => setMenu(!menu.classList.contains('on'))); menu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => setMenu(false)));
 const links = [...document.querySelectorAll('.pill a')], secs = links.map(a => document.querySelector(a.getAttribute('href')));
 /* ---------- services: a soft glow follows the pointer on each card ---------- */
-/* each service reveals what is included when it is hovered, focused or (on a phone) tapped once */
-const MORE = [['Positioning workshop', 'Voice and messaging', 'Visual direction'], ['Content calendar', 'Community management', 'Monthly report'], ['Search and social ads', 'Audience testing', 'Weekly optimisation'], ['Shoots and reels', 'Editing and motion', 'Photo library'], ['Design and build', 'Speed and search basics', 'Forms and tracking'], ['Live dashboard', 'Plain monthly review', 'Clear next steps']];
-const touchOnly = matchMedia('(hover: none)').matches;
-document.querySelectorAll('#cards .card').forEach((c, i) => { const ul = document.createElement('ul'); ul.className = 'more'; ul.innerHTML = MORE[i].map(t => `<li>${t}</li>`).join('') + '<li>Enquire about this <span>→</span></li>'; c.lastElementChild.append(ul);
-  if (touchOnly) c.addEventListener('click', e => { if (!c.classList.contains('open')) { e.preventDefault(); document.querySelectorAll('#cards .card.open').forEach(o => o.classList.remove('open')); c.classList.add('open'); } }); });
+/* each service shows a few of its services on hover; a click, tap or Enter opens the sheet with everything included */
+const touchOnly = matchMedia('(hover: none)').matches, svCards = [...document.querySelectorAll('#cards .card')];
+svCards.forEach(c => { const first = [...c.querySelectorAll('.sd li')].slice(0, 4).map(l => l.textContent); const ul = document.createElement('ul'); ul.className = 'more'; ul.innerHTML = first.map(t => `<li>${t}</li>`).join('') + '<li>See the full list <span>→</span></li>'; c.lastElementChild.append(ul); });
+const sv = $('sv'); let svCur = 0, svBack = null;
+function svFill(i) { const c = svCards[i]; svCur = i; $('svK').textContent = 'Service 0' + (i + 1) + ' · What is in it'; $('svT').textContent = c.querySelector('h3').textContent; $('svL').textContent = c.querySelector('p').textContent;
+  let k = 0; $('svG').innerHTML = [...c.querySelectorAll('.sd>div')].map((g, j) => `<div style="--j:${j}"><h4>${g.querySelector('h4').textContent}</h4><ul>${[...g.querySelectorAll('li')].map(l => `<li><span>${l.textContent}</span><i>${String(++k).padStart(2, '0')}</i></li>`).join('')}</ul></div>`).join('');
+  $('svC').innerHTML = [...document.querySelectorAll('.common li')].map(l => `<li>${l.textContent}</li>`).join(''); sv.scrollTop = 0; }
+function svOpen(i, from) { svBack = from || document.activeElement; svFill(i); sv.classList.remove('on'); void sv.offsetWidth; sv.classList.add('on'); document.body.classList.add('svon'); if (window.__lenis) window.__lenis.stop(); setTimeout(() => $('svX').focus({ preventScroll: true }), 60); }
+function svClose() { sv.classList.remove('on'); document.body.classList.remove('svon'); if (window.__lenis) window.__lenis.start(); if (svBack && svBack.focus) svBack.focus({ preventScroll: true }); }
+const svStep = d => { sv.classList.remove('on'); void sv.offsetWidth; svFill((svCur + d + svCards.length) % svCards.length); sv.classList.add('on'); };
+svCards.forEach((c, i) => { c.addEventListener('click', () => svOpen(i, c)); c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); svOpen(i, c); } }); });
+$('svX').addEventListener('click', svClose); $('svP').addEventListener('click', () => svStep(-1)); $('svF').addEventListener('click', () => svStep(1));
+sv.addEventListener('click', e => { if (e.target === sv) svClose(); });
+addEventListener('keydown', e => { if (!sv.classList.contains('on')) return; if (e.key === 'Escape') svClose(); else if (e.key === 'ArrowRight') svStep(1); else if (e.key === 'ArrowLeft') svStep(-1);
+  else if (e.key === 'Tab') { const f = [...sv.querySelectorAll('button')], a = f.indexOf(document.activeElement); if (e.shiftKey && a <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f.length - 1) { e.preventDefault(); f[0].focus(); } } });
+/* enquire: tick that service in the form and go to it */
+$('svE').addEventListener('click', () => { const key = svCards[svCur].dataset.key, box = document.querySelector('.opts input[value="' + key + '"]'); if (box) box.checked = true; svBack = null; svClose(); const ct = $('contact'); if (window.__lenis) window.__lenis.scrollTo(ct, { duration: 1.2 }); else ct.scrollIntoView({ behavior: RM ? 'auto' : 'smooth' }); setTimeout(() => $('nm').focus({ preventScroll: true }), 900); });
 document.querySelectorAll('#cards .card').forEach((c, i) => { c.addEventListener('pointerenter', () => { hoverCard = i; }); c.addEventListener('pointerleave', () => { if (hoverCard === i) hoverCard = -1; }); c.addEventListener('focus', () => { hoverCard = i; }); c.addEventListener('blur', () => { if (hoverCard === i) hoverCard = -1; }); });
 document.querySelectorAll('#cards .card').forEach(c => c.addEventListener('pointermove', e => { const r = c.getBoundingClientRect(); c.style.setProperty('--mx', (e.clientX - r.left) + 'px'); c.style.setProperty('--my', (e.clientY - r.top) + 'px'); }));
 
 /* ---------- process: five steps that advance by themselves and answer a click ---------- */
 const STEPS = [
-  ['Listen', 'We start with your goals, your customers and what has and has not worked before.', ['Discovery call', 'Audit', 'Goals']],
-  ['Plan', 'A clear plan: audience, message, channels and a calendar you can read in a minute.', ['Strategy', 'Content plan', 'Budget']],
-  ['Create', 'Posts, films, ads and pages made by one team, in your brand’s own voice.', ['Design', 'Video', 'Copy']],
-  ['Launch', 'We publish, run the ads and watch the first numbers closely.', ['Campaign', 'Ads', 'Tracking']],
+  ['Listen', 'We start with your business, your customers, your goals and what has and has not worked before.', ['Discovery call', 'Brand and social audit', 'Goals']],
+  ['Plan', 'One plan across branding, social, ads, content and shoots: audience, message, channels, budget and a calendar you can read in a minute.', ['Strategy', 'Content calendar', 'Shoot plan', 'Budget']],
+  ['Create', 'Identity, posts, reels, ads and product shoots made by one team, in your brand’s own voice.', ['Branding', 'Design', 'Shoots', 'Copy']],
+  ['Launch', 'We publish, run the ads, answer the comments and watch the first numbers closely.', ['Posting', 'Ads', 'Community']],
   ['Grow', 'Monthly reviews, honest reports and the next experiment to try.', ['Reports', 'Testing', 'Scale']]];
 const stepsEl = $('steps'), pn = $('pnum'), ptx = $('ptxt'); let cur = -1, timer = 0, manual = false; const DUR = 6;
 stepsEl.innerHTML = STEPS.map((s, i) => `<button type="button" role="tab" data-i="${i}"><b>0${i + 1}</b><span>${s[0]}</span><i></i></button>`).join('');
@@ -162,27 +174,6 @@ $('form').addEventListener('submit', e => { e.preventDefault(); const f = e.targ
     .then(() => { f.reset(); say('Thank you. Your brief has been sent, and we reply within a working day.', true); }, () => say('Sorry, that did not send. Please email ajgroups.official2026@gmail.com instead.', false))
     .then(() => { if (btn) btn.disabled = false; }); });
 
-/* ---------- the idea: a field of people, lit by the lens ---------- */
-const audEl = $('aud'), actx = audEl.getContext('2d'), ideaEl = $('idea'); let dots = [], seenN = 0, audVis = false, audW = 0, audH = 0, audDpr = 1, audShown = 0;
-const PEOPLE = 6;   /* each dot stands for six people */
-function audInit() { const r = ideaEl.getBoundingClientRect(); audDpr = Math.min(devicePixelRatio, 2); audW = r.width; audH = r.height; audEl.width = Math.round(audW * audDpr); audEl.height = Math.round(audH * audDpr);
-  const gap = MOBILE ? 25 : 28, tr = ideaEl.querySelector('.idea-in').getBoundingClientRect(), bx = { l: tr.left - r.left - 34, r: tr.right - r.left + 34, t: tr.top - r.top - 30, b: tr.bottom - r.top + 30 }; dots = []; seenN = 0; audShown = 0; for (let y = gap / 2; y < audH; y += gap) for (let x = gap / 2; x < audW; x += gap) if (!(x > bx.l && x < bx.r && y > bx.t && y < bx.b)) dots.push({ x: x + (Math.random() - .5) * gap * .55, y: y + (Math.random() - .5) * gap * .55, b: 0, s: 0, ph: Math.random() * 6.28 });
-  $('seen').textContent = '0'; $('seenBar').style.transform = 'scaleX(0)'; $('audDone').classList.remove('on'); }
-new ResizeObserver(() => { if (Math.abs(ideaEl.offsetWidth - audW) > 2 || Math.abs(ideaEl.offsetHeight - audH) > 2) audInit(); }).observe(ideaEl);
-new IntersectionObserver(es => { audVis = es[0].isIntersecting; }, { threshold: 0 }).observe(ideaEl);
-$('audReset').addEventListener('click', audInit);
-function drawAud(T, ptrX, ptrY, light, rgb) {
-  const r = ideaEl.getBoundingClientRect(), px = ptrX - r.left, py = ptrY - r.top, R = MOBILE ? 70 : 100, c = actx; c.setTransform(audDpr, 0, 0, audDpr, 0, 0); c.clearRect(0, 0, audW, audH);
-  const base = light ? '10,22,18' : '238,246,243', lit = rgb.join(',');
-  for (let i = 0; i < dots.length; i++) { const d = dots[i], dist = Math.hypot(d.x - px, d.y - py);
-    if (dist < R) { const k = 1 - dist / R; if (k * 1.3 > d.b) d.b = Math.min(1, k * 1.3); if (!d.s) { d.s = 1; seenN++; } }
-    d.b *= .965; const a = d.s ? .5 + d.b * .5 : .16 + .06 * Math.sin(T * .8 + d.ph), rad = 1.5 + d.b * 3.6 + (d.s ? .5 : 0);
-    c.fillStyle = d.s ? `rgba(${lit},${a.toFixed(3)})` : `rgba(${base},${a.toFixed(3)})`; c.beginPath(); c.arc(d.x, d.y, rad, 0, 6.2832); c.fill(); }
-  audShown += (seenN - audShown) * .12; $('seen').textContent = Math.round(audShown * PEOPLE).toLocaleString('en-IN'); const frac = dots.length ? seenN / dots.length : 0; $('seenBar').style.transform = `scaleX(${frac.toFixed(3)})`;
-  $('audDone').classList.toggle('on', frac > .8);
-}
-audInit(); (document.fonts && document.fonts.ready || Promise.resolve()).then(audInit); setTimeout(audInit, 600);
-
 /* ---------- pointer, lens and frame loop ---------- */
 const ptr = { x: innerWidth * .62, y: innerHeight * .46, tx: innerWidth * .62, ty: innerHeight * .46, last: 0, touch: MOBILE };
 addEventListener('pointermove', e => { ptr.tx = e.clientX; ptr.ty = e.clientY; ptr.last = performance.now(); if (e.pointerType === 'touch') ptr.touch = true; else ptr.touch = false; }, { passive: true });
@@ -193,7 +184,7 @@ function frame() {
   if (renderer && !first) { fa += dt; fn++; if (fn >= 40) { const av = fa / fn; const FLOOR = Math.min(PRMAX, MOBILE ? 1 : .6); if (av > .027 && PR > FLOOR) { PR = Math.max(FLOOR, PR * .82); renderer.setPixelRatio(PR); fit(); } else if (av > .027 && U.uOct.value > 2) U.uOct.value--; else if (av < .019 && PR < PRMAX) { PR = Math.min(PRMAX, PR * 1.1); renderer.setPixelRatio(PR); fit(); } fa = 0; fn = 0; } }
   /* on a phone the lens drifts on its own until a finger moves it */
   const idle = now - ptr.last > 2600;
-  if (ptr.touch && idle) { if (now > wan.next) { wan.next = now + 2400 + Math.random() * 2400; const ir = audVis ? document.querySelector('.idea-in').getBoundingClientRect() : null;
+  if (ptr.touch && idle) { if (now > wan.next) { wan.next = now + 2400 + Math.random() * 2400; const ir = null;
       for (let k = 0; k < 8; k++) { const x = innerWidth * (.12 + .76 * Math.random()), y = innerHeight * (.2 + .62 * Math.random()); wan.x = x; wan.y = y; if (!ir || !(x > ir.left - 70 && x < ir.right + 70 && y > ir.top - 70 && y < ir.bottom + 70)) break; } }
     ptr.tx = wan.x; ptr.ty = wan.y; }
   let dockRect = null; { let hc0 = hoverCard; if (touchOnly) { const oi = [...document.querySelectorAll('#cards .card')].findIndex(c => c.classList.contains('open')); if (oi >= 0) hc0 = oi; }
@@ -217,7 +208,6 @@ function frame() {
   const hr = ht.getBoundingClientRect(), vis = hr.bottom > 0 && hr.top < H, ar = alt.getBoundingClientRect(), br = base.getBoundingClientRect(), RR = (R * .985 * U.uSph.value).toFixed(1);
   { const m = vis && R * U.uSph.value > 8 ? `radial-gradient(circle ${RR}px at ${(ptr.x - br.left).toFixed(1)}px ${(ptr.y - br.top).toFixed(1)}px, transparent ${(R * .97 * U.uSph.value).toFixed(1)}px, #000 ${RR}px)` : 'none'; base.style.webkitMaskImage = m; base.style.maskImage = m; }
   alt.style.clipPath = vis && R * U.uSph.value > 8 ? `circle(${RR}px at ${(ptr.x - ar.left).toFixed(1)}px ${(ptr.y - ar.top).toFixed(1)}px)` : 'circle(0 at 0 0)';
-  if (audVis) drawAud(T, ptr.x, ptr.y, lightNow > .5, curPal[1].map(v => Math.round(clamp(v * (lightNow > .5 ? .55 : 1)) * 255)));
   topEl.classList.toggle('sc', scrollY > 40);
   /* the nav shows where you are */
   let on = -1; secs.forEach((s, i) => { if (s && s.getBoundingClientRect().top < H * .5) on = i; }); links.forEach((a, i) => a.classList.toggle('on', i === on));
